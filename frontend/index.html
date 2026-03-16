@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lectura.ai — Turn any lecture into a course</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg2: #f7f7f5;
+      --bg3: #f0f0ec;
+      --text: #1a1a1a;
+      --text2: #666660;
+      --text3: #999994;
+      --border: rgba(0,0,0,0.12);
+      --border2: rgba(0,0,0,0.22);
+      --green: #1D9E75;
+      --green-light: #E1F5EE;
+      --green-dark: #085041;
+      --amber: #EF9F27;
+      --red-light: #FCEBEB;
+      --red: #E24B4A;
+      --red-dark: #A32D2D;
+      --blue-light: #E6F1FB;
+      --blue: #185FA5;
+      --radius: 8px;
+      --radius-lg: 12px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1a;
+        --bg2: #252523;
+        --bg3: #2e2e2b;
+        --text: #f0f0ec;
+        --text2: #a0a09a;
+        --text3: #666660;
+        --border: rgba(255,255,255,0.1);
+        --border2: rgba(255,255,255,0.18);
+        --green-light: #0a3326;
+        --green-dark: #9FE1CB;
+        --red-light: #2a1212;
+        --blue-light: #0c1e30;
+      }
+    }
+
+    body { font-family: 'DM Sans', sans-serif; color: var(--text); background: var(--bg); min-height: 100vh; }
+
+    /* ── Layout ── */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 1.5rem;
+      border-bottom: 0.5px solid var(--border);
+      position: sticky; top: 0; background: var(--bg); z-index: 10;
+    }
+    .logo { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; }
+    .logo span { color: var(--green); }
+    .badge { font-size: 11px; background: var(--green-light); color: var(--green); padding: 2px 10px; border-radius: 20px; font-weight: 500; }
+    .api-indicator { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text3); }
+    .api-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); transition: background 0.3s; }
+    .api-dot.connected { background: var(--green); }
+
+    .container { max-width: 780px; margin: 0 auto; padding: 1.5rem; }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* ── Config bar ── */
+    .config-bar {
+      background: var(--bg2); border: 0.5px solid var(--border);
+      border-radius: var(--radius); padding: 10px 14px;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .config-label { font-size: 12px; color: var(--text2); font-weight: 500; white-space: nowrap; }
+    .config-input {
+      flex: 1; min-width: 200px; padding: 5px 10px;
+      border: 0.5px solid var(--border2); border-radius: 6px;
+      font-size: 12px; font-family: monospace;
+      background: var(--bg); color: var(--text);
+    }
+    .config-btn {
+      font-size: 12px; padding: 5px 12px;
+      border: 0.5px solid var(--border2); border-radius: 6px;
+      cursor: pointer; background: var(--bg); color: var(--text2);
+      font-family: 'DM Sans', sans-serif; white-space: nowrap;
+    }
+    .config-btn:hover { border-color: var(--green); color: var(--green); }
+
+    /* ── Upload ── */
+    .upload-zone {
+      border: 1.5px dashed var(--border2); border-radius: var(--radius-lg);
+      padding: 2rem 1.5rem; text-align: center; cursor: pointer;
+      background: var(--bg2); margin-bottom: 1rem; transition: border-color 0.2s;
+    }
+    .upload-zone:hover { border-color: var(--green); }
+    .upload-icon {
+      width: 48px; height: 48px; background: var(--green-light);
+      border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 10px; font-size: 22px;
+    }
+    .upload-title { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 500; margin-bottom: 4px; }
+    .upload-sub { font-size: 13px; color: var(--text2); }
+
+    .url-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .url-row input {
+      flex: 1; padding: 9px 12px;
+      border: 0.5px solid var(--border2); border-radius: var(--radius);
+      font-size: 14px; background: var(--bg); color: var(--text);
+    }
+    .url-row input:focus { outline: none; border-color: var(--green); }
+
+    .file-label { font-size: 12px; color: var(--text2); font-weight: 500; margin-bottom: 5px; display: block; }
+    input[type=file] { font-size: 12px; color: var(--text2); margin-bottom: 1rem; display: block; }
+
+    .types-row { display: flex; gap: 6px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .type-chip {
+      font-size: 12px; padding: 4px 14px; border-radius: 20px;
+      border: 0.5px solid var(--border2); cursor: pointer;
+      background: var(--bg); color: var(--text2); transition: all 0.15s;
+      user-select: none;
+    }
+    .type-chip.on { background: var(--green); color: white; border-color: var(--green); }
+
+    .btn-primary {
+      width: 100%; padding: 12px; background: var(--green); color: white;
+      border: none; border-radius: var(--radius-lg); font-size: 15px; font-weight: 500;
+      cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background 0.15s;
+    }
+    .btn-primary:hover { background: #0F6E56; }
+    .btn-primary:disabled { background: var(--border2); cursor: not-allowed; color: var(--text3); }
+
+    .error-box {
+      background: var(--red-light); border: 0.5px solid #F7C1C1;
+      border-radius: var(--radius); padding: 10px 14px;
+      font-size: 13px; color: var(--red-dark); margin-bottom: 10px; display: none;
+    }
+    .error-box.visible { display: block; }
+
+    /* ── Processing ── */
+    .processing-center { display: flex; flex-direction: column; align-items: center; padding: 4rem 1rem; text-align: center; }
+    .spinner {
+      width: 52px; height: 52px; border: 3px solid var(--border);
+      border-top-color: var(--green); border-radius: 50%;
+      animation: spin 1s linear infinite; margin-bottom: 1.5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .proc-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+    .proc-sub { font-size: 13px; color: var(--text2); margin-bottom: 2rem; }
+    .steps-list { text-align: left; width: 100%; max-width: 340px; }
+    .step-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 0; font-size: 13px; color: var(--text3);
+      border-bottom: 0.5px solid var(--border);
+    }
+    .step-item.done { color: var(--green); }
+    .step-item.active { color: var(--text); font-weight: 500; }
+    .step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border2); flex-shrink: 0; }
+    .step-item.done .step-dot { background: var(--green); }
+    .step-item.active .step-dot { background: var(--amber); }
+
+    /* ── Course ── */
+    .back-btn {
+      font-size: 13px; color: var(--text2); cursor: pointer;
+      border: none; background: none; padding: 0; margin-bottom: 1rem;
+      display: flex; align-items: center; gap: 4px;
+      font-family: 'DM Sans', sans-serif;
+    }
+    .back-btn:hover { color: var(--green); }
+
+    .course-header { background: var(--green-light); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1.25rem; }
+    .course-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; color: var(--green-dark); margin-bottom: 4px; }
+    .course-meta { font-size: 12px; color: var(--green); display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+    .course-summary { font-size: 13px; color: var(--green); line-height: 1.6; }
+
+    .tabs {
+      display: flex; gap: 2px; margin-bottom: 1.25rem;
+      border-bottom: 0.5px solid var(--border); overflow-x: auto;
+    }
+    .tab {
+      padding: 9px 14px; font-size: 13px; font-weight: 500;
+      cursor: pointer; color: var(--text2); border-bottom: 2px solid transparent;
+      margin-bottom: -0.5px; background: none;
+      border-top: none; border-left: none; border-right: none;
+      font-family: 'DM Sans', sans-serif; white-space: nowrap;
+    }
+    .tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Lessons ── */
+    .lesson-card { border: 0.5px solid var(--border); border-radius: var(--radius-lg); margin-bottom: 8px; background: var(--bg); }
+    .lesson-head { display: flex; align-items: center; gap: 10px; padding: 13px 16px; cursor: pointer; }
+    .lesson-num { width: 28px; height: 28px; border-radius: 7px; background: var(--green-light); color: var(--green); font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .lesson-title { font-size: 14px; font-weight: 500; flex: 1; }
+    .lesson-time { font-size: 12px; color: var(--text3); }
+    .lesson-body { padding: 0 16px; font-size: 13px; line-height: 1.7; color: var(--text2); border-top: 0.5px solid var(--border); display: none; }
+    .lesson-body.open { display: block; padding-top: 12px; padding-bottom: 14px; }
+    .key-concepts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+    .concept-tag { font-size: 11px; padding: 2px 10px; border-radius: 20px; background: var(--green-light); color: var(--green); }
+
+    /* ── Quiz ── */
+    .quiz-q { border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 10px; background: var(--bg); }
+    .q-text { font-size: 14px; font-weight: 500; margin-bottom: 10px; line-height: 1.5; }
+    .q-options { display: flex; flex-direction: column; gap: 6px; }
+    .q-opt {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border: 0.5px solid var(--border2);
+      border-radius: var(--radius); cursor: pointer; font-size: 13px;
+      transition: all 0.15s; background: var(--bg2);
+    }
+    .q-opt:hover:not(.locked) { border-color: var(--green); }
+    .q-opt.correct { background: var(--green-light); border-color: var(--green); color: var(--green-dark); }
+    .q-opt.wrong { background: var(--red-light); border-color: var(--red); color: var(--red-dark); }
+    .q-opt.locked { cursor: default; }
+    .opt-letter { width: 22px; height: 22px; border-radius: 6px; background: var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; flex-shrink: 0; }
+    .q-explanation { font-size: 12px; color: var(--green); margin-top: 10px; padding: 8px 12px; background: var(--green-light); border-radius: var(--radius); display: none; line-height: 1.6; }
+    .q-explanation.visible { display: block; }
+    .score-bar { display: flex; align-items: center; gap: 14px; margin-top: 1rem; padding: 14px 16px; background: var(--bg2); border-radius: var(--radius-lg); }
+    .score-num { font-size: 26px; font-weight: 500; color: var(--green); }
+
+    /* ── Flashcards ── */
+    .fc-hint-text { font-size: 13px; color: var(--text2); margin-bottom: 12px; }
+    .fc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+    .flashcard {
+      border: 0.5px solid var(--border); border-radius: var(--radius-lg);
+      padding: 14px; cursor: pointer; min-height: 95px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      background: var(--bg); transition: border-color 0.15s;
+    }
+    .flashcard:hover { border-color: var(--green); }
+    .flashcard.flipped { background: var(--green-light); border-color: #9FE1CB; }
+    .fc-side { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text3); margin-bottom: 5px; }
+    .fc-text { font-size: 13px; line-height: 1.5; color: var(--text); }
+    .flashcard.flipped .fc-text { color: var(--green-dark); }
+    .fc-flip-hint { font-size: 10px; color: var(--text3); margin-top: 6px; }
+
+    /* ── Homework ── */
+    .hw-card { border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 10px; background: var(--bg); }
+    .hw-label { font-size: 11px; padding: 2px 10px; border-radius: 20px; margin-bottom: 8px; display: inline-block; font-weight: 500; }
+    .hw-label.project { background: var(--blue-light); color: var(--blue); }
+    .hw-label.research { background: #FAEEDA; color: #854F0B; }
+    .hw-label.practice { background: var(--green-light); color: var(--green); }
+    .hw-title { font-size: 15px; font-weight: 500; margin-bottom: 5px; }
+    .hw-desc { font-size: 13px; color: var(--text2); line-height: 1.6; }
+    .hw-meta { font-size: 11px; color: var(--text3); margin-top: 6px; }
+
+    /* ── Tutor ── */
+    .tutor-sub { font-size: 13px; color: var(--text2); margin-bottom: 10px; }
+    .suggestions { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+    .suggestion { font-size: 12px; padding: 4px 12px; border-radius: 20px; border: 0.5px solid var(--border2); cursor: pointer; background: var(--bg); color: var(--text2); transition: all 0.15s; }
+    .suggestion:hover { border-color: var(--green); color: var(--green); }
+    .tutor-history { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-height: 340px; overflow-y: auto; }
+    .msg { padding: 10px 14px; border-radius: 10px; font-size: 13px; line-height: 1.6; max-width: 88%; }
+    .msg.user { background: var(--green-light); color: var(--green-dark); align-self: flex-end; }
+    .msg.assistant { background: var(--bg2); color: var(--text); align-self: flex-start; }
+    .ai-bar { display: flex; gap: 8px; padding-top: 10px; border-top: 0.5px solid var(--border); }
+    .ai-bar input { flex: 1; padding: 9px 12px; border: 0.5px solid var(--border2); border-radius: var(--radius); font-size: 13px; background: var(--bg); color: var(--text); }
+    .ai-bar input:focus { outline: none; border-color: var(--green); }
+    .ai-bar button { padding: 9px 16px; background: var(--green); color: white; border: none; border-radius: var(--radius); font-size: 13px; cursor: pointer; font-family: 'DM Sans', sans-serif; white-space: nowrap; }
+    .ai-bar button:disabled { background: var(--border2); cursor: not-allowed; }
+    .nova-badge { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text3); margin-top: 6px; }
+    .nova-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--amber); }
+
+    .dot-pulse { display: inline-flex; gap: 3px; align-items: center; }
+    .dot-pulse span { width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: pulse 1.2s ease-in-out infinite; }
+    .dot-pulse span:nth-child(2) { animation-delay: 0.2s; }
+    .dot-pulse span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div class="logo">Lectura<span>.</span>ai</div>
+    <div class="badge">Amazon Nova</div>
+  </div>
+  <div class="api-indicator">
+    <div class="api-dot" id="api-dot"></div>
+    <span id="api-status">not connected</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ── UPLOAD SCREEN ── -->
+  <div class="screen active" id="screen-upload">
+    <div class="config-bar">
+      <div class="config-label">Backend URL</div>
+      <input class="config-input" id="api-base" value="http://localhost:8000" />
+      <button class="config-btn" onclick="testConnection()">Test connection</button>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+
+    <div class="upload-zone" onclick="document.getElementById('yt-url').focus()">
+      <div class="upload-icon">📹</div>
+      <div class="upload-title">Drop your lecture here</div>
+      <div class="upload-sub">Video, PDF slides, or audio file</div>
+    </div>
+
+    <div class="url-row">
+      <input type="text" id="yt-url" placeholder="https://youtube.com/watch?v=..." oninput="onInputChange()" />
+      <button class="btn-primary" style="width:auto;padding:9px 14px;font-size:13px;" onclick="useExample()">Use example</button>
+    </div>
+
+    <label class="file-label">Or upload a file:</label>
+    <input type="file" id="file-input" accept=".pdf,.mp3,.mp4,.wav,.m4a,.ogg,.webm,.txt" onchange="onFileSelect()" />
+
+    <div style="font-size:12px;color:var(--text2);font-weight:500;margin-bottom:6px;">Generate:</div>
+    <div class="types-row">
+      <div class="type-chip on" id="chip-lessons" onclick="this.classList.toggle('on')">Lessons</div>
+      <div class="type-chip on" id="chip-quiz" onclick="this.classList.toggle('on')">Quizzes</div>
+      <div class="type-chip on" id="chip-flashcards" onclick="this.classList.toggle('on')">Flashcards</div>
+      <div class="type-chip on" id="chip-homework" onclick="this.classList.toggle('on')">Homework</div>
+    </div>
+
+    <button class="btn-primary" id="gen-btn" onclick="generate()" disabled>Generate Course</button>
+  </div>
+
+  <!-- ── PROCESSING SCREEN ── -->
+  <div class="screen" id="screen-processing">
+    <div class="processing-center">
+      <div class="spinner"></div>
+      <div class="proc-title">Building your course...</div>
+      <div class="proc-sub" id="proc-sub">Connecting to Amazon Nova</div>
+      <div class="steps-list">
+        <div class="step-item" id="s1"><div class="step-dot"></div><span>Extracting transcript</span></div>
+        <div class="step-item" id="s2"><div class="step-dot"></div><span>Sending to Amazon Nova</span></div>
+        <div class="step-item" id="s3"><div class="step-dot"></div><span>Generating lesson structure</span></div>
+        <div class="step-item" id="s4"><div class="step-dot"></div><span>Creating quizzes &amp; flashcards</span></div>
+        <div class="step-item" id="s5"><div class="step-dot"></div><span>Finalizing course</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── COURSE SCREEN ── -->
+  <div class="screen" id="screen-course">
+    <button class="back-btn" onclick="goBack()">← New lecture</button>
+    <div class="course-header">
+      <div class="course-title" id="c-title"></div>
+      <div class="course-meta" id="c-meta"></div>
+      <div class="course-summary" id="c-summary"></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('lessons',this)">Lessons</button>
+      <button class="tab" onclick="switchTab('quiz',this)">Quiz</button>
+      <button class="tab" onclick="switchTab('flashcards',this)">Flashcards</button>
+      <button class="tab" onclick="switchTab('homework',this)">Homework</button>
+      <button class="tab" onclick="switchTab('tutor',this)">AI Tutor</button>
+    </div>
+
+    <div class="tab-content active" id="tab-lessons"></div>
+    <div class="tab-content" id="tab-quiz"></div>
+    <div class="tab-content" id="tab-flashcards"></div>
+    <div class="tab-content" id="tab-homework"></div>
+    <div class="tab-content" id="tab-tutor"></div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+  // ── State ──
+  let courseData = null, transcript = '', quizState = {}, quizCorrect = 0;
+  let tutorHistory = [], selectedFile = null;
+
+  // ── API ──
+  const apiBase = () => document.getElementById('api-base').value.replace(/\/$/, '');
+
+  async function testConnection() {
+    const dot = document.getElementById('api-dot');
+    const status = document.getElementById('api-status');
+    try {
+      const r = await fetch(apiBase() + '/health', { signal: AbortSignal.timeout(4000) });
+      if (r.ok) { dot.className = 'api-dot connected'; status.textContent = 'connected'; }
+      else throw new Error();
+    } catch { dot.className = 'api-dot'; status.textContent = 'unreachable'; }
+  }
+
+  // ── Upload ──
+  function onInputChange() {
+    const v = document.getElementById('yt-url').value.trim();
+    document.getElementById('gen-btn').disabled = !v && !selectedFile;
+  }
+  function onFileSelect() {
+    selectedFile = document.getElementById('file-input').files[0];
+    if (selectedFile) document.getElementById('gen-btn').disabled = false;
+  }
+  function useExample() {
+    document.getElementById('yt-url').value = 'https://www.youtube.com/watch?v=ZK3O402wf1c';
+    document.getElementById('gen-btn').disabled = false;
+  }
+
+  // ── Screens ──
+  function showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+  }
+  function showError(msg) {
+    const b = document.getElementById('error-box'); b.textContent = msg; b.className = 'error-box visible';
+  }
+  function clearError() { document.getElementById('error-box').className = 'error-box'; }
+  function setStep(n) {
+    for (let i = 1; i <= 5; i++) {
+      const el = document.getElementById('s' + i);
+      el.className = 'step-item' + (i < n ? ' done' : i === n ? ' active' : '');
+    }
+  }
+  function goBack() { quizState = {}; quizCorrect = 0; tutorHistory = []; showScreen('upload'); }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // ── Generate ──
+  async function generate() {
+    clearError();
+    const url = document.getElementById('yt-url').value.trim();
+    if (!url && !selectedFile) return;
+    showScreen('processing');
+    setStep(1);
+    document.getElementById('proc-sub').textContent = 'Extracting transcript...';
+
+    try {
+      let ingestBody;
+      if (selectedFile) {
+        const b64 = await toBase64(selectedFile);
+        const ext = selectedFile.name.split('.').pop().toLowerCase();
+        ingestBody = { input_type: ext === 'pdf' ? 'pdf' : ext === 'txt' ? 'text' : 'audio', file_content_b64: b64, filename: selectedFile.name };
+      } else {
+        ingestBody = { input_type: 'youtube', youtube_url: url };
+      }
+
+      const ingestResp = await fetch(apiBase() + '/api/ingest/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ingestBody) });
+      if (!ingestResp.ok) { const e = await ingestResp.json().catch(() => ({})); throw new Error(e.detail || 'Transcript extraction failed'); }
+      const ingestData = await ingestResp.json();
+      transcript = ingestData.transcript;
+
+      setStep(2); document.getElementById('proc-sub').textContent = 'Amazon Nova is analyzing the lecture...';
+      await sleep(300); setStep(3);
+
+      const genResp = await fetch(apiBase() + '/api/course/generate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transcript, source_title: ingestData.source_title,
+          generate_lessons: document.getElementById('chip-lessons').classList.contains('on'),
+          generate_quiz: document.getElementById('chip-quiz').classList.contains('on'),
+          generate_flashcards: document.getElementById('chip-flashcards').classList.contains('on'),
+          generate_homework: document.getElementById('chip-homework').classList.contains('on'),
+        })
+      });
+      if (!genResp.ok) { const e = await genResp.json().catch(() => ({})); throw new Error(e.detail || 'Course generation failed'); }
+
+      setStep(4); await sleep(300);
+      courseData = await genResp.json();
+      setStep(5); await sleep(400);
+
+      buildCourse(); showScreen('course');
+    } catch (e) {
+      showScreen('upload');
+      showError('Error: ' + e.message + ' — Is your backend running at ' + apiBase() + '?');
+    }
+  }
+
+  const toBase64 = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
+
+  // ── Build course UI ──
+  function buildCourse() {
+    const d = courseData;
+    document.getElementById('c-title').textContent = d.course_title;
+    document.getElementById('c-summary').textContent = d.course_summary;
+    document.getElementById('c-meta').innerHTML = [`${d.lessons.length} lessons`, `${d.flashcards.length} flashcards`, `${d.quiz.length} quiz questions`, `${d.homework.length} assignments`].map(t => `<span>${t}</span>`).join('');
+
+    // Lessons
+    document.getElementById('tab-lessons').innerHTML = d.lessons.map((l, i) => `
+      <div class="lesson-card">
+        <div class="lesson-head" onclick="toggleLesson(${i})">
+          <div class="lesson-num">${l.number}</div>
+          <div class="lesson-title">${l.title}</div>
+          <div class="lesson-time">${l.estimated_minutes} min</div>
+        </div>
+        <div class="lesson-body" id="lb-${i}">
+          <p>${l.summary}</p>
+          <div class="key-concepts">${(l.key_concepts||[]).map(c=>`<div class="concept-tag">${c}</div>`).join('')}</div>
+        </div>
+      </div>`).join('');
+
+    // Quiz
+    quizState = {}; quizCorrect = 0;
+    document.getElementById('tab-quiz').innerHTML = d.quiz.map((q, i) => `
+      <div class="quiz-q">
+        <div class="q-text">Q${i+1}. ${q.question}</div>
+        <div class="q-options">${q.options.map((o,j)=>`<div class="q-opt" id="qo-${i}-${j}" onclick="answerQ(${i},${j},${q.correct_index})"><div class="opt-letter">${String.fromCharCode(65+j)}</div>${o}</div>`).join('')}</div>
+        <div class="q-explanation" id="qexp-${i}">${q.explanation}</div>
+      </div>`).join('') + `<div class="score-bar" id="score-bar" style="display:none"><div class="score-num" id="score-num">0</div><div><div style="font-size:14px;font-weight:500">Score</div><div style="font-size:12px;color:var(--text3)">Keep practicing!</div></div></div>`;
+
+    // Flashcards
+    document.getElementById('tab-flashcards').innerHTML = `<div class="fc-hint-text">Click any card to reveal the answer</div><div class="fc-grid">${d.flashcards.map((fc,i)=>`<div class="flashcard" id="fc-${i}" onclick="flipCard(${i})"><div><div class="fc-side" id="fcside-${i}">term</div><div class="fc-text" id="fctext-${i}">${fc.term}</div></div><div class="fc-flip-hint">tap to flip</div></div>`).join('')}</div>`;
+
+    // Homework
+    document.getElementById('tab-homework').innerHTML = d.homework.map(h=>`<div class="hw-card"><div class="hw-label ${h.type}">${h.type}</div><div class="hw-title">${h.title}</div><div class="hw-desc">${h.description}</div><div class="hw-meta">Estimated: ${h.estimated_hours}h</div></div>`).join('');
+
+    // Tutor
+    tutorHistory = [];
+    document.getElementById('tab-tutor').innerHTML = `
+      <div class="tutor-sub">Ask anything about this lecture — powered by Amazon Nova</div>
+      <div class="suggestions">
+        <div class="suggestion" onclick="fillQ('Explain the most important concept from this lecture simply')">Explain main concept</div>
+        <div class="suggestion" onclick="fillQ('Give me a harder practice problem on this topic')">Practice problem</div>
+        <div class="suggestion" onclick="fillQ('How does this topic apply in the real world?')">Real-world uses</div>
+        <div class="suggestion" onclick="fillQ('Summarize the key takeaways in 5 bullet points')">Key takeaways</div>
+      </div>
+      <div class="tutor-history" id="tutor-history"></div>
+      <div class="ai-bar">
+        <input type="text" id="tutor-q" placeholder="Ask about anything in this lecture..." onkeydown="if(event.key==='Enter')askTutor()" />
+        <button id="tutor-btn" onclick="askTutor()">Ask Nova ↗</button>
+      </div>
+      <div class="nova-badge"><div class="nova-dot"></div> Amazon Nova 2 Lite via AWS Bedrock</div>`;
+  }
+
+  // ── Interactions ──
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.getElementById('tab-'+name).classList.add('active');
+    btn.classList.add('active');
+  }
+  function toggleLesson(i) { document.getElementById('lb-'+i).classList.toggle('open'); }
+  function answerQ(qi, chosen, correct) {
+    if (quizState[qi] !== undefined) return;
+    quizState[qi] = chosen;
+    document.querySelectorAll(`[id^="qo-${qi}-"]`).forEach((o,j) => {
+      o.classList.add('locked');
+      if (j === correct) o.classList.add('correct');
+      else if (j === chosen) o.classList.add('wrong');
+    });
+    document.getElementById('qexp-'+qi).className = 'q-explanation visible';
+    if (chosen === correct) quizCorrect++;
+    if (Object.keys(quizState).length === courseData.quiz.length) {
+      const sb = document.getElementById('score-bar'); sb.style.display = 'flex';
+      document.getElementById('score-num').textContent = quizCorrect + '/' + courseData.quiz.length;
+    }
+  }
+  function flipCard(i) {
+    const card = document.getElementById('fc-'+i), text = document.getElementById('fctext-'+i), side = document.getElementById('fcside-'+i);
+    const flipped = card.classList.toggle('flipped');
+    text.textContent = flipped ? courseData.flashcards[i].definition : courseData.flashcards[i].term;
+    side.textContent = flipped ? 'answer' : 'term';
+  }
+  function fillQ(text) { document.getElementById('tutor-q').value = text; }
+
+  async function askTutor() {
+    const q = document.getElementById('tutor-q').value.trim();
+    if (!q) return;
+    const btn = document.getElementById('tutor-btn');
+    btn.disabled = true;
+    document.getElementById('tutor-q').value = '';
+    tutorHistory.push({ role: 'user', content: q });
+    renderHistory();
+    const hist = document.getElementById('tutor-history');
+    const thinking = document.createElement('div');
+    thinking.className = 'msg assistant'; thinking.id = 'thinking';
+    thinking.innerHTML = '<div class="dot-pulse"><span></span><span></span><span></span></div>';
+    hist.appendChild(thinking); hist.scrollTop = hist.scrollHeight;
+    try {
+      const resp = await fetch(apiBase() + '/api/tutor/ask', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q, course_title: courseData.course_title, transcript_excerpt: transcript.slice(0, 2000), history: tutorHistory.slice(0,-1) })
+      });
+      const data = await resp.json();
+      tutorHistory.push({ role: 'assistant', content: resp.ok ? data.answer : (data.detail || 'Error') });
+    } catch (e) { tutorHistory.push({ role: 'assistant', content: 'Could not reach backend: ' + e.message }); }
+    document.getElementById('thinking')?.remove();
+    renderHistory(); btn.disabled = false;
+    document.getElementById('tutor-q').focus();
+  }
+
+  function renderHistory() {
+    const hist = document.getElementById('tutor-history');
+    if (!hist) return;
+    hist.innerHTML = tutorHistory.map(m=>`<div class="msg ${m.role}">${m.content.replace(/\n/g,'<br>')}</div>`).join('');
+    hist.scrollTop = hist.scrollHeight;
+  }
+
+  setTimeout(testConnection, 600);
+</script>
+</body>
+</html>

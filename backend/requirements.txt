@@ -1,0 +1,24 @@
+# Core API
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic==2.9.0
+
+# AWS Bedrock (Amazon Nova)
+boto3==1.35.0
+
+# YouTube transcript (no API key needed for public videos)
+youtube-transcript-api==0.6.2
+
+# YouTube download + audio extraction (fallback when no captions)
+yt-dlp==2024.9.27
+
+# PDF extraction
+pdfplumber==0.11.4
+
+# Speech-to-text (local Whisper, used as fallback)
+# For hackathon demo, comment this out and use YouTube captions only
+openai-whisper==20231117
+
+# Utilities
+python-multipart==0.0.12   # for file upload support
+httpx==0.27.0
